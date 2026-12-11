@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LNTMOBI</string>
+    <string name="btn_rescan">Quét lại chẩn đoán</string>
+    <string name="section_findings">Chẩn đoán nguyên nhân gây lag</string>
+    <string name="label_physical_ram">RAM vật lý trống</string>
+    <string name="label_virtual_swap">RAM ảo / Swap</string>
+    <string name="label_thermal">Trạng thái nhiệt</string>
+    <string name="label_storage">Bộ nhớ trong trống</string>
+    <string name="swap_unavailable">Bị ROM hạn chế đọc</string>
+    <string name="swap_disabled">Đã tắt (0 MB)</string>
+    <string name="oem_guide_prefix">Đường dẫn tắt RAM ảo máy này:\n</string>
+</resources>

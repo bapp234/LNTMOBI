@@ -3,9 +3,13 @@ name: Android CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'a.*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-test:
@@ -15,47 +19,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Android project scaffold
-        id: check_gradle
-        run: |
-          if [ -f "./gradlew" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Android Gradle scaffold not initialized yet — skipping build/test."
-          fi
-
       - name: Set up JDK 17
-        if: steps.check_gradle.outputs.exists == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        if: steps.check_gradle.outputs.exists == 'true'
+      - name: Setup Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Grant execute permission for gradlew
-        if: steps.check_gradle.outputs.exists == 'true'
-        run: chmod +x ./gradlew
+        with:
+          gradle-version: '8.10.2'
 
       - name: Run unit tests
-        if: steps.check_gradle.outputs.exists == 'true'
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: gradle testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
-        if: steps.check_gradle.outputs.exists == 'true'
-        run: ./gradlew assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace
+
+      - name: Build Release APK (R8 verify)
+        run: gradle assembleRelease --stacktrace
 
       - name: Upload Debug APK artifact
-        if: steps.check_gradle.outputs.exists == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: lntmobi-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
-      # TODO [Middle Drill]: Khi chuẩn bị release bản alpha (vd tag a.0.1.0),
-      # bổ sung job/trigger theo tag `a.*` để build `assembleRelease` (R8 minify)
-      # và đính kèm APK vào GitHub Releases (chú ý xử lý ký APK hoặc unsigned artifact).
+      - name: Upload Release Unsigned APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lntmobi-release-unsigned-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 14
+
+      - name: Publish GitHub Release on Alpha Tag
+        if: startsWith(github.ref, 'refs/tags/a.')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
