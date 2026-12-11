@@ -40,13 +40,16 @@ class DeepBoostCommandBuilderTest {
         val cmds = DeepBoostCommandBuilder.buildStandbyRestrictedCommands(
             listOf("com.instagram.android", "bad;pkg", "com.zing.zalo")
         )
-        assertEquals(4, cmds.size)
+        assertEquals(6, cmds.size)
         assertArrayEquals(arrayOf("am", "set-standby-bucket", "com.instagram.android", "restricted"), cmds[0])
-        assertArrayEquals(arrayOf("am", "force-stop", "com.instagram.android"), cmds[1])
+        assertArrayEquals(arrayOf("cmd", "appops", "set", "com.instagram.android", "RUN_ANY_IN_BACKGROUND", "ignore"), cmds[1])
+        assertArrayEquals(arrayOf("am", "force-stop", "com.instagram.android"), cmds[2])
         assertTrue(cmds.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
 
         val restore = DeepBoostCommandBuilder.buildStandbyRestoreCommands(listOf("com.instagram.android"))
-        assertEquals(1, restore.size)
+        assertEquals(2, restore.size)
         assertArrayEquals(arrayOf("am", "set-standby-bucket", "com.instagram.android", "active"), restore[0])
+        assertArrayEquals(arrayOf("cmd", "appops", "set", "com.instagram.android", "RUN_ANY_IN_BACKGROUND", "allow"), restore[1])
+        assertTrue(restore.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
     }
 }

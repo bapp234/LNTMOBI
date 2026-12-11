@@ -73,6 +73,28 @@ class LagDiagnosisEngineTest {
     }
 
     @Test
+    fun doesNotFalsePositiveOnAndroid14DefaultZramWhenMemFusionIsOff() {
+        // Real TECNO KL6 post-reboot state: 7703MB RAM, 5776MB default in-RAM ZRAM (75%), only 421MB used
+        val memory = MemorySnapshot(
+            totalRamMb = 7703,
+            availRamMb = 3470,
+            lowMemThresholdMb = 250,
+            isLowMemory = false,
+            swapTotalMb = 5776,
+            swapUsedMb = 421,
+            meminfoReadable = true
+        )
+        val thermal = ThermalSnapshot(LagDiagnosisEngine.THERMAL_NONE, "Mát", 0.2f)
+        val storage = StorageSnapshot(totalGb = 105.0, freeGb = 45.0, freePercent = 43)
+
+        val findings = LagDiagnosisEngine.diagnose(memory, thermal, storage, "TECNO")
+
+        assertEquals(1, findings.size)
+        assertEquals(BottleneckType.HEALTHY, findings.first().type)
+        assertEquals(Severity.OK, findings.first().severity)
+    }
+
+    @Test
     fun handlesUnreadableMeminfoGracefullyOnHealthyPhone() {
         val memory = MemorySnapshot(
             totalRamMb = 8000,

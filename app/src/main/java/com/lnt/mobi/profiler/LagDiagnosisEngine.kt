@@ -115,23 +115,34 @@ object LagDiagnosisEngine {
         if (!memory.meminfoReadable || memory.swapTotalMb <= 0L) return null
 
         val hasComfortablePhysicalRam = memory.totalRamMb >= 5_500L
-        val largeVirtualSwap = memory.swapTotalMb >= 3_500L
-        val heavySwapActivity = memory.swapUsedMb >= 1_024L || memory.swapUsedPercent >= 35
+        // Android 12-15 allocates 50%-75% of physical RAM as in-RAM ZRAM even when Virtual RAM is OFF.
+        // Only flag SwapTotal alone when it clearly exceeds standard ZRAM (> 90% of physical RAM).
+        val exceedsStandardZram = memory.totalRamMb > 0L && memory.swapTotalMb > (memory.totalRamMb * 0.90).toLong()
+        val heavySwapThrashing = memory.swapUsedMb >= 2_048L &&
+            (memory.swapUsedPercent >= 40 || memory.freeRamPercent < 25)
 
         return when {
-            hasComfortablePhysicalRam && largeVirtualSwap && heavySwapActivity -> DiagnosisFinding(
+            hasComfortablePhysicalRam && exceedsStandardZram && memory.swapUsedMb >= 1_024L -> DiagnosisFinding(
                 type = BottleneckType.VIRTUAL_RAM_SWAP_IO,
                 severity = Severity.CRITICAL,
                 title = "Nghẽn I/O do bật $virtualRamTerm quá lớn",
-                detail = "Máy có ${memory.totalRamMb} MB RAM thật nhưng đang dùng ${memory.swapUsedMb} MB / ${memory.swapTotalMb} MB Swap (${memory.swapUsedPercent}%). Dữ liệu bị đẩy sang bộ nhớ trong khiến khi có tin nhắn hoặc chuyển app dễ tụt khung hình đột ngột. Nên tắt hẳn $virtualRamTerm.",
+                detail = "Tổng Swap (${memory.swapTotalMb} MB) vượt ngưỡng ZRAM mặc định và đang dùng ${memory.swapUsedMb} MB (${memory.swapUsedPercent}%). Dữ liệu bị đẩy sang bộ nhớ trong gây khựng khi chuyển tab hoặc nhận tin nhắn. Nên tắt $virtualRamTerm rồi khởi động lại máy.",
                 actionLabel = "Mở cài đặt $virtualRamTerm",
                 actionType = OemActionType.VIRTUAL_RAM_SETTINGS
             )
-            hasComfortablePhysicalRam && largeVirtualSwap -> DiagnosisFinding(
+            hasComfortablePhysicalRam && heavySwapThrashing -> DiagnosisFinding(
                 type = BottleneckType.VIRTUAL_RAM_SWAP_IO,
                 severity = Severity.WARN,
-                title = "Đang bật $virtualRamTerm (${memory.swapTotalMb} MB) trên máy đủ RAM",
-                detail = "Với ${memory.totalRamMb} MB RAM vật lý, bật thêm nhiều $virtualRamTerm thường gây trễ đọc/ghi trên bộ nhớ flash giá rẻ hơn là tăng mượt. Khuyến nghị tắt hoặc giảm xuống mức tối thiểu.",
+                title = "Áp lực Swap/ZRAM cao (${memory.swapUsedMb} MB đang tráo)",
+                detail = "Hệ thống đang phải nén/tráo ${memory.swapUsedMb} MB / ${memory.swapTotalMb} MB Swap (${memory.swapUsedPercent}%). Nếu vẫn đang bật $virtualRamTerm hãy tắt đi, đồng thời hạn chế bớt app chạy nền.",
+                actionLabel = "Kiểm tra $virtualRamTerm",
+                actionType = OemActionType.VIRTUAL_RAM_SETTINGS
+            )
+            hasComfortablePhysicalRam && exceedsStandardZram -> DiagnosisFinding(
+                type = BottleneckType.VIRTUAL_RAM_SWAP_IO,
+                severity = Severity.WARN,
+                title = "Phát hiện phân vùng $virtualRamTerm lớn (${memory.swapTotalMb} MB)",
+                detail = "Với ${memory.totalRamMb} MB RAM vật lý, bật thêm nhiều $virtualRamTerm trên flash thường gây trễ I/O hơn là tăng mượt. Khuyến nghị tắt trong cài đặt.",
                 actionLabel = "Mở cài đặt $virtualRamTerm",
                 actionType = OemActionType.VIRTUAL_RAM_SETTINGS
             )

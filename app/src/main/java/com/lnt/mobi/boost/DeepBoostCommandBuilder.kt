@@ -35,21 +35,27 @@ object DeepBoostCommandBuilder {
         for (pkg in packages.distinct()) {
             if (!isValidPackageName(pkg)) continue
             commands.add(arrayOf("am", "set-standby-bucket", pkg, "restricted"))
+            commands.add(arrayOf("cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "ignore"))
             commands.add(arrayOf("am", "force-stop", pkg))
         }
         return commands
     }
 
     fun buildStandbyRestoreCommands(packages: List<String>): List<Array<String>> {
-        return packages.distinct()
-            .filter { isValidPackageName(it) }
-            .map { pkg -> arrayOf("am", "set-standby-bucket", pkg, "active") }
+        val commands = mutableListOf<Array<String>>()
+        for (pkg in packages.distinct()) {
+            if (!isValidPackageName(pkg)) continue
+            commands.add(arrayOf("am", "set-standby-bucket", pkg, "active"))
+            commands.add(arrayOf("cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "allow"))
+        }
+        return commands
     }
 
     fun isAllowedCommand(cmd: Array<String>): Boolean {
         if (cmd.size < 3) return false
         return when (cmd[0]) {
-            "cmd" -> cmd[1] == "game" && (cmd[2] == "set" || cmd[2] == "mode" || cmd[2] == "reset")
+            "cmd" -> (cmd[1] == "game" && (cmd[2] == "set" || cmd[2] == "mode" || cmd[2] == "reset")) ||
+                (cmd[1] == "appops" && cmd[2] == "set" && cmd.size >= 6 && cmd[4] == "RUN_ANY_IN_BACKGROUND")
             "am" -> (cmd[1] == "set-standby-bucket" || cmd[1] == "force-stop")
             else -> false
         }
