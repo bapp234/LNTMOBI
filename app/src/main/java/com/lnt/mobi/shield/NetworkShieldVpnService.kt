@@ -14,10 +14,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.service.quicksettings.TileService
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
 import androidx.core.app.NotificationCompat
 import com.lnt.mobi.R
 import java.io.FileInputStream
-import java.nio.ByteBuffer
 
 /**
  * Isolated (:shield process) zero-overhead local VPN blocker.
@@ -111,6 +113,7 @@ class NetworkShieldVpnService : VpnService() {
             val builder = Builder()
                 .setSession("LNTMOBI Shield")
                 .setMtu(1500)
+                .setBlocking(true)
                 .addAddress("10.254.254.1", 32)
                 .addRoute("0.0.0.0", 0)
 
@@ -199,13 +202,30 @@ class NetworkShieldVpnService : VpnService() {
 
     private fun startDrainThread(pfd: ParcelFileDescriptor) {
         val thread = Thread({
-            val buffer = ByteBuffer.allocate(4096)
+            val buffer = ByteArray(4096)
+            val fd = pfd.fileDescriptor
+            val pollFds = arrayOf(
+                StructPollfd().apply {
+                    this.fd = fd
+                    this.events = OsConstants.POLLIN.toShort()
+                }
+            )
             runCatching {
-                FileInputStream(pfd.fileDescriptor).channel.use { channel ->
+                FileInputStream(fd).use { input ->
                     while (!Thread.currentThread().isInterrupted) {
-                        buffer.clear()
-                        val read = channel.read(buffer)
-                        if (read < 0) break
+                        pollFds[0].revents = 0
+                        // Sleep inside kernel until a blocked app actually sends a packet (0.0% CPU idle)
+                        val ready = Os.poll(pollFds, 1000)
+                        if (ready <= 0) continue
+
+                        val revents = pollFds[0].revents.toInt()
+                        if ((revents and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)) != 0) {
+                            break
+                        }
+                        if ((revents and OsConstants.POLLIN) != 0) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                        }
                     }
                 }
             }

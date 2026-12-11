@@ -11,8 +11,8 @@ android {
         applicationId = "com.lnt.mobi"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "a.0.2.0"
+        versionCode = 3
+        versionName = "a.0.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
