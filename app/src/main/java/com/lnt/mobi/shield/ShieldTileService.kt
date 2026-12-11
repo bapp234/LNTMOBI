@@ -15,11 +15,13 @@ class ShieldTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        StaleSessionReconciler.reconcile(this)
         syncTileUi()
     }
 
     override fun onClick() {
         super.onClick()
+        StaleSessionReconciler.reconcile(this)
         val state = ShieldStateStore.load(this)
         if (state.shieldActive) {
             startService(NetworkShieldVpnService.stopIntent(this))

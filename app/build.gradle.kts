@@ -11,8 +11,8 @@ android {
         applicationId = "com.lnt.mobi"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "a.0.2.1"
+        versionCode = 4
+        versionName = "a.0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,12 +44,15 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
+        aidl = true
     }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
 }

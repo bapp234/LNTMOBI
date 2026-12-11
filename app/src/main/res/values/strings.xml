@@ -18,4 +18,10 @@
     <string name="shield_btn_apps">Chọn app chặn</string>
     <string name="shield_btn_dnd">Pop-up (DND)</string>
     <string name="shield_btn_battery">Chống tắt nền</string>
+    <string name="boost_title">Shizuku Deep Boost (0% Root)</string>
+    <string name="boost_btn_downscale_75">Game 0.75x</string>
+    <string name="boost_btn_downscale_85">Game 0.85x</string>
+    <string name="boost_btn_reset_game">Reset Game</string>
+    <string name="boost_btn_standby_on">Hạn chế nền (+RAM)</string>
+    <string name="boost_btn_standby_off">Nhả hạn chế</string>
 </resources>

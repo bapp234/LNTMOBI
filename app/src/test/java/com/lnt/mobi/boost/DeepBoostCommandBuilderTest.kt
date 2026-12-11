@@ -1,0 +1,52 @@
+package com.lnt.mobi.boost
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DeepBoostCommandBuilderTest {
+
+    @Test
+    fun buildsValidGameDownscaleAndResetCommands() {
+        val cmds = DeepBoostCommandBuilder.buildGameDownscaleCommands("com.garena.game.kgvn", "0.75")
+        assertEquals(2, cmds.size)
+        assertArrayEquals(
+            arrayOf("cmd", "game", "set", "--mode", "2", "--downscale", "0.75", "com.garena.game.kgvn"),
+            cmds[0]
+        )
+        assertArrayEquals(
+            arrayOf("cmd", "game", "mode", "performance", "com.garena.game.kgvn"),
+            cmds[1]
+        )
+        assertTrue(cmds.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
+
+        val reset = DeepBoostCommandBuilder.buildGameResetCommand("com.garena.game.kgvn")
+        assertArrayEquals(arrayOf("cmd", "game", "reset", "com.garena.game.kgvn"), reset)
+        assertTrue(DeepBoostCommandBuilder.isAllowedCommand(reset))
+    }
+
+    @Test
+    fun rejectsShellInjectionAndDisallowedCommands() {
+        assertFalse(DeepBoostCommandBuilder.isValidPackageName("com.foo; rm -rf /"))
+        assertFalse(DeepBoostCommandBuilder.isValidPackageName("singleword"))
+        assertFalse(DeepBoostCommandBuilder.isAllowedCommand(arrayOf("cmd", "package", "compile", "-m", "speed", "com.ss.android.ugc.trill")))
+        assertFalse(DeepBoostCommandBuilder.isAllowedCommand(arrayOf("rm", "-rf", "/data")))
+    }
+
+    @Test
+    fun buildsStandbyRestrictedAndRestoreCommandsSafely() {
+        val cmds = DeepBoostCommandBuilder.buildStandbyRestrictedCommands(
+            listOf("com.instagram.android", "bad;pkg", "com.zing.zalo")
+        )
+        assertEquals(4, cmds.size)
+        assertArrayEquals(arrayOf("am", "set-standby-bucket", "com.instagram.android", "restricted"), cmds[0])
+        assertArrayEquals(arrayOf("am", "force-stop", "com.instagram.android"), cmds[1])
+        assertTrue(cmds.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
+
+        val restore = DeepBoostCommandBuilder.buildStandbyRestoreCommands(listOf("com.instagram.android"))
+        assertEquals(1, restore.size)
+        assertArrayEquals(arrayOf("am", "set-standby-bucket", "com.instagram.android", "active"), restore[0])
+    }
+}
