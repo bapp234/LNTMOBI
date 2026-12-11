@@ -3,6 +3,7 @@ package com.lnt.mobi.oem
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.provider.Settings
 import com.lnt.mobi.profiler.OemActionType
 
@@ -42,8 +43,27 @@ object OemAdapter {
         }
     }
 
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }
+            .getOrDefault(false)
+    }
+
+    fun openDndPolicySettings(context: Context): Boolean {
+        return launchFirstAvailable(
+            context,
+            listOf(
+                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
+                Intent(Settings.ACTION_SETTINGS)
+            )
+        )
+    }
+
     fun openAction(context: Context, actionType: OemActionType, manufacturer: String): Boolean {
-        val candidates = buildCandidateIntents(actionType, manufacturer)
+        return launchFirstAvailable(context, buildCandidateIntents(actionType, manufacturer))
+    }
+
+    private fun launchFirstAvailable(context: Context, candidates: List<Intent>): Boolean {
         for (intent in candidates) {
             val launched = runCatching {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -59,6 +79,10 @@ object OemAdapter {
         val m = manufacturer.lowercase()
         return when (actionType) {
             OemActionType.VIRTUAL_RAM_SETTINGS -> buildList {
+                if ("tecno" in m || "infinix" in m || "itel" in m) {
+                    add(Intent("android.settings.MEMORY_FUSION_SETTINGS"))
+                    add(Intent().setComponent(ComponentName("com.android.settings", "com.transsion.settings.memfusion.MemFusionActivity")))
+                }
                 if ("xiaomi" in m || "redmi" in m || "poco" in m) {
                     add(Intent().setComponent(ComponentName("com.android.settings", "com.android.settings.Settings\$MemoryExtensionActivity")))
                 }

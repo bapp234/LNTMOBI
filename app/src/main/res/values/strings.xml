@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LNTMOBI</string>
+    <string name="tile_shield_label">LNTMOBI Shield</string>
     <string name="btn_rescan">Quét lại chẩn đoán</string>
     <string name="section_findings">Chẩn đoán nguyên nhân gây lag</string>
     <string name="label_physical_ram">RAM vật lý trống</string>
@@ -10,4 +11,11 @@
     <string name="swap_unavailable">Bị ROM hạn chế đọc</string>
     <string name="swap_disabled">Đã tắt (0 MB)</string>
     <string name="oem_guide_prefix">Đường dẫn tắt RAM ảo máy này:\n</string>
+    <string name="shield_title">Anti-Drop-1-FPS Shield</string>
+    <string name="shield_btn_enable">Bật Shield chống Drop FPS</string>
+    <string name="shield_btn_disable">Tắt Shield</string>
+    <string name="shield_btn_close_ui">Đóng giao diện (xả RAM UI)</string>
+    <string name="shield_btn_apps">Chọn app chặn</string>
+    <string name="shield_btn_dnd">Pop-up (DND)</string>
+    <string name="shield_btn_battery">Chống tắt nền</string>
 </resources>
