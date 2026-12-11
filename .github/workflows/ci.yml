@@ -1,0 +1,61 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Android project scaffold
+        id: check_gradle
+        run: |
+          if [ -f "./gradlew" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Android Gradle scaffold not initialized yet — skipping build/test."
+          fi
+
+      - name: Set up JDK 17
+        if: steps.check_gradle.outputs.exists == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        if: steps.check_gradle.outputs.exists == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        if: steps.check_gradle.outputs.exists == 'true'
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        if: steps.check_gradle.outputs.exists == 'true'
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build Debug APK
+        if: steps.check_gradle.outputs.exists == 'true'
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload Debug APK artifact
+        if: steps.check_gradle.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lntmobi-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      # TODO [Middle Drill]: Khi chuẩn bị release bản alpha (vd tag a.0.1.0),
+      # bổ sung job/trigger theo tag `a.*` để build `assembleRelease` (R8 minify)
+      # và đính kèm APK vào GitHub Releases (chú ý xử lý ký APK hoặc unsigned artifact).
