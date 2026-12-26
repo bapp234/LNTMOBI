@@ -52,4 +52,31 @@ class DeepBoostCommandBuilderTest {
         assertArrayEquals(arrayOf("cmd", "appops", "set", "com.instagram.android", "RUN_ANY_IN_BACKGROUND", "allow"), restore[1])
         assertTrue(restore.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
     }
+
+    @Test
+    fun buildsCoolDownscaleAndPreGameBoostSafely() {
+        val cool = DeepBoostCommandBuilder.buildCoolDownscaleCommands("com.garena.game.kgvn", "0.75")
+        assertEquals(2, cool.size)
+        assertArrayEquals(
+            arrayOf("cmd", "game", "set", "--mode", "3", "--downscale", "0.75", "com.garena.game.kgvn"),
+            cool[0]
+        )
+        assertArrayEquals(
+            arrayOf("cmd", "game", "mode", "battery", "com.garena.game.kgvn"),
+            cool[1]
+        )
+        assertTrue(cool.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
+
+        val preGame = DeepBoostCommandBuilder.buildPreGameCoolBoostCommands(
+            gamePackage = "com.garena.game.kgvn",
+            scale = "0.75",
+            backgroundPackages = listOf("com.garena.game.kgvn", "com.facebook.services")
+        )
+        // 2 cool commands + 3 standby commands for facebook.services (kgvn excluded!) + 1 am kill-all
+        assertEquals(6, preGame.size)
+        assertArrayEquals(arrayOf("am", "kill-all"), preGame.last())
+        assertFalse(preGame.any { it.contentEquals(arrayOf("am", "force-stop", "com.garena.game.kgvn")) })
+        assertTrue(preGame.all { DeepBoostCommandBuilder.isAllowedCommand(it) })
+        assertFalse(DeepBoostCommandBuilder.isAllowedCommand(arrayOf("am", "broadcast")))
+    }
 }

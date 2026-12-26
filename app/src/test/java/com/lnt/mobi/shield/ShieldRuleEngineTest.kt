@@ -58,4 +58,25 @@ class ShieldRuleEngineTest {
         assertTrue(blocked.contains("com.instagram.android"))
         assertTrue(blocked.contains("com.facebook.katana"))
     }
+
+    @Test
+    fun blocksNoisySystemBloatServicesCaughtInMatchTelemetry() {
+        val systemApps = listOf(
+            InstalledAppInfo("com.facebook.services", "Meta Services", true, isGame = false, isNoisyCategory = false),
+            InstalledAppInfo("com.transsion.trancare", "TranCare", true, isGame = false, isNoisyCategory = false),
+            InstalledAppInfo("com.transsion.smartpanel", "Smart Panel", true, isGame = false, isNoisyCategory = false),
+            InstalledAppInfo("com.android.systemui", "System UI", true, isGame = false, isNoisyCategory = false),
+            InstalledAppInfo("com.google.android.gms", "Google Play Services", true, isGame = false, isNoisyCategory = false)
+        )
+        val blocked = ShieldRuleEngine.resolveEffectiveBlockedPackages(
+            installedApps = systemApps,
+            userForcedBlocked = emptySet(),
+            userWhitelisted = emptySet()
+        )
+        assertTrue(blocked.contains("com.facebook.services"))
+        assertTrue(blocked.contains("com.transsion.trancare"))
+        assertTrue(blocked.contains("com.transsion.smartpanel"))
+        assertFalse(blocked.contains("com.android.systemui"))
+        assertFalse(blocked.contains("com.google.android.gms"))
+    }
 }

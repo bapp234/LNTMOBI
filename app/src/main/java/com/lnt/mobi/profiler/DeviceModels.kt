@@ -47,7 +47,9 @@ data class MemorySnapshot(
 data class ThermalSnapshot(
     val statusCode: Int,
     val statusLabel: String,
-    val headroomForecast: Float? = null
+    val headroomForecast: Float? = null,
+    val cpuThrottlePercent: Int? = null,
+    val bigCoreMaxMhz: Int? = null
 )
 
 data class StorageSnapshot(

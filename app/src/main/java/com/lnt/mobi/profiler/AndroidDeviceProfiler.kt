@@ -90,11 +90,42 @@ class AndroidDeviceProfiler(private val context: Context) : DeviceProfiler {
             null
         }
 
+        val (throttlePct, bigMaxMhz) = readBigCoreThrottleMetrics()
+
         return ThermalSnapshot(
             statusCode = statusCode,
             statusLabel = thermalLabel(statusCode),
-            headroomForecast = headroom
+            headroomForecast = headroom,
+            cpuThrottlePercent = throttlePct,
+            bigCoreMaxMhz = bigMaxMhz
         )
+    }
+
+    private fun readBigCoreThrottleMetrics(): Pair<Int?, Int?> {
+        var bestHwMax = 0L
+        var bestCurMax = 0L
+
+        for (cpuIdx in 0..7) {
+            val hwMax = runCatching {
+                File("/sys/devices/system/cpu/cpu$cpuIdx/cpufreq/cpuinfo_max_freq").readText().trim().toLongOrNull()
+            }.getOrNull() ?: continue
+
+            val curMax = runCatching {
+                File("/sys/devices/system/cpu/cpu$cpuIdx/cpufreq/scaling_max_freq").readText().trim().toLongOrNull()
+            }.getOrNull() ?: continue
+
+            if (hwMax > 0L && hwMax >= bestHwMax) {
+                bestHwMax = hwMax
+                bestCurMax = curMax
+            }
+        }
+
+        if (bestHwMax <= 0L) return null to null
+        val throttlePct = (((bestHwMax - bestCurMax).coerceAtLeast(0L) * 100L) / bestHwMax)
+            .toInt()
+            .coerceIn(0, 100)
+        val curMaxMhz = (bestCurMax / 1000L).toInt()
+        return throttlePct to curMaxMhz
     }
 
     private fun readStorageSnapshot(): StorageSnapshot {

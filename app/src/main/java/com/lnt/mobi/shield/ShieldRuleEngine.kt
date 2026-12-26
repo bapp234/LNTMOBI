@@ -76,6 +76,15 @@ object ShieldRuleEngine {
         "com.transsion.magazineservice.hios"
     )
 
+    private val defaultNoisySystemBloatPackages = setOf(
+        "com.facebook.services",
+        "com.facebook.appmanager",
+        "com.facebook.system",
+        "com.transsion.trancare",
+        "com.transsion.smartpanel",
+        "com.google.android.googlequicksearchbox"
+    )
+
     fun isProtected(app: InstalledAppInfo): Boolean {
         val pkg = app.packageName.lowercase()
         if (protectedKeywords.any { pkg.contains(it) }) return true
@@ -87,6 +96,7 @@ object ShieldRuleEngine {
         if (isProtected(app)) return false
         val pkg = app.packageName.lowercase()
         if (pkg in defaultNoisyPackages) return true
+        if (pkg in defaultNoisySystemBloatPackages) return true
         if (app.isSystemApp) return false
         return app.isNoisyCategory
     }

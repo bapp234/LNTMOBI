@@ -25,6 +25,38 @@ object DeepBoostCommandBuilder {
         )
     }
 
+    /**
+     * Cool-first downscale mode for thermal-constrained SoCs (e.g. 12nm Helio G91).
+     * Cuts GPU pixel fill by ~28%-44% WITHOUT forcing `performance` mode (which accelerates throttling).
+     */
+    fun buildCoolDownscaleCommands(packageName: String, scale: String): List<Array<String>> {
+        require(isValidPackageName(packageName)) { "Invalid package name: $packageName" }
+        require(scale in supportedScales) { "Unsupported downscale ratio: $scale" }
+
+        return listOf(
+            arrayOf("cmd", "game", "set", "--mode", "3", "--downscale", scale, packageName),
+            arrayOf("cmd", "game", "mode", "battery", packageName)
+        )
+    }
+
+    /**
+     * One-tap Pre-Game Boost: Cool Downscale + Standby Restricted + Force-Stop noisy apps + `am kill-all`
+     * Run ONCE before entering the match (never poll/kill mid-match to avoid allocstall/system_server spikes).
+     */
+    fun buildPreGameCoolBoostCommands(
+        gamePackage: String,
+        scale: String,
+        backgroundPackages: List<String>
+    ): List<Array<String>> {
+        val commands = mutableListOf<Array<String>>()
+        commands.addAll(buildCoolDownscaleCommands(gamePackage, scale))
+
+        val safeBackground = backgroundPackages.filter { it != gamePackage }
+        commands.addAll(buildStandbyRestrictedCommands(safeBackground))
+        commands.add(arrayOf("am", "kill-all"))
+        return commands
+    }
+
     fun buildGameResetCommand(packageName: String): Array<String> {
         require(isValidPackageName(packageName)) { "Invalid package name: $packageName" }
         return arrayOf("cmd", "game", "reset", packageName)
@@ -52,6 +84,7 @@ object DeepBoostCommandBuilder {
     }
 
     fun isAllowedCommand(cmd: Array<String>): Boolean {
+        if (cmd.size == 2 && cmd[0] == "am" && cmd[1] == "kill-all") return true
         if (cmd.size < 3) return false
         return when (cmd[0]) {
             "cmd" -> (cmd[1] == "game" && (cmd[2] == "set" || cmd[2] == "mode" || cmd[2] == "reset")) ||

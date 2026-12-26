@@ -65,20 +65,29 @@ object LagDiagnosisEngine {
     }
 
     private fun diagnoseThermal(thermal: ThermalSnapshot): DiagnosisFinding? {
+        val throttle = thermal.cpuThrottlePercent ?: 0
+        val clockNote = if (throttle > 0 && thermal.bigCoreMaxMhz != null) {
+            " Nhân mạnh bị bóp -$throttle% (chỉ còn ${thermal.bigCoreMaxMhz} MHz)."
+        } else {
+            ""
+        }
+
         return when {
-            thermal.statusCode >= THERMAL_SEVERE -> DiagnosisFinding(
+            thermal.statusCode >= THERMAL_SEVERE || throttle >= 25 -> DiagnosisFinding(
                 type = BottleneckType.THERMAL_THROTTLING,
                 severity = Severity.CRITICAL,
                 title = "Máy quá nhiệt — Hệ thống đang bóp xung CPU/GPU",
-                detail = "Trạng thái nhiệt: ${thermal.statusLabel}. Ở mức này hệ điều hành tự hạ xung mạnh khiến FPS tụt liên tục; dọn RAM sẽ không có tác dụng. Hãy giảm độ sáng, tắt 5G/sạc nhanh và để máy hạ nhiệt.",
+                detail = "Trạng thái nhiệt: ${thermal.statusLabel}.$clockNote Ở mức này hệ điều hành tự hạ xung mạnh khiến FPS tụt liên tục; hãy dùng Downscale Mát Máy 0.75x, rút sạc và để máy hạ nhiệt.",
                 actionLabel = "Kiểm tra pin & nền",
                 actionType = OemActionType.BATTERY_OPTIMIZATION
             )
-            thermal.statusCode == THERMAL_MODERATE || (thermal.headroomForecast != null && thermal.headroomForecast >= 0.85f) -> DiagnosisFinding(
+            thermal.statusCode == THERMAL_MODERATE ||
+                throttle >= 10 ||
+                (thermal.headroomForecast != null && thermal.headroomForecast >= 0.85f) -> DiagnosisFinding(
                 type = BottleneckType.THERMAL_THROTTLING,
                 severity = Severity.WARN,
                 title = "Nhiệt độ đang tiến gần ngưỡng bóp hiệu năng",
-                detail = "Trạng thái nhiệt: ${thermal.statusLabel}. Nếu chơi game kéo dài, CPU/GPU sẽ sớm giảm xung. Nên hạ nhẹ độ sáng hoặc giảm đồ họa game xuống mức trung bình.",
+                detail = "Trạng thái nhiệt: ${thermal.statusLabel}.$clockNote Nếu chơi game kéo dài, CPU/GPU sẽ sớm giảm xung. Nên bật Downscale Mát Máy 0.75x và hạ nhẹ độ sáng.",
                 actionLabel = null,
                 actionType = OemActionType.NONE
             )

@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Đặt LNTMOBI thành 'Không hạn chế' để ROM không tắt Shield giữa trận", Toast.LENGTH_LONG).show()
         }
 
+        binding.btnPreGameCoolBoost.setOnClickListener { showGamePickerAndPreGameCoolBoost() }
         binding.btnDownscale75.setOnClickListener { showGamePickerAndApplyDownscale("0.75") }
         binding.btnDownscale85.setOnClickListener { showGamePickerAndApplyDownscale("0.85") }
         binding.btnResetGame.setOnClickListener { showGamePickerAndReset() }
@@ -211,6 +212,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showGamePickerAndPreGameCoolBoost() {
+        val candidates = pickCandidateGames()
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, "Đang tải danh sách game...", Toast.LENGTH_SHORT).show()
+            refreshAppsAndShieldCard()
+            return
+        }
+
+        val labels = candidates.map { "${it.label} (${it.packageName})" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Vào Trận Mát Máy (0.75x + Xả RAM nền)")
+            .setItems(labels) { _, which ->
+                val target = candidates[which]
+                val commands = DeepBoostCommandBuilder.buildPreGameCoolBoostCommands(
+                    gamePackage = target.packageName,
+                    scale = "0.75",
+                    backgroundPackages = cachedBlockedPackages
+                )
+                executeShizukuCommands(
+                    commands = commands,
+                    successMessage = "Đã xả RAM nền (${cachedBlockedPackages.size} app) + bật Mát Máy 0.75x cho ${target.label}",
+                    rescanAfter = true
+                )
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
     private fun showGamePickerAndApplyDownscale(scale: String) {
         val candidates = pickCandidateGames()
         if (candidates.isEmpty()) {
@@ -221,12 +250,12 @@ class MainActivity : AppCompatActivity() {
 
         val labels = candidates.map { "${it.label} (${it.packageName})" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Chọn game áp dụng Downscale ${scale}x")
+            .setTitle("Chọn game áp dụng Mát Máy ${scale}x")
             .setItems(labels) { _, which ->
                 val target = candidates[which]
                 executeShizukuCommands(
-                    commands = DeepBoostCommandBuilder.buildGameDownscaleCommands(target.packageName, scale),
-                    successMessage = "Đã bật Downscale ${scale}x + Performance Mode cho ${target.label}"
+                    commands = DeepBoostCommandBuilder.buildCoolDownscaleCommands(target.packageName, scale),
+                    successMessage = "Đã bật Downscale Mát Máy ${scale}x cho ${target.label}"
                 )
             }
             .setNegativeButton("Hủy", null)
@@ -478,9 +507,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.tvThermalValue.text = thermal.statusLabel
-        binding.tvThermalSub.text = thermal.headroomForecast?.let {
-            String.format(Locale.US, "Headroom 10s: %.0f%%", it * 100f)
-        } ?: "Theo dõi sự kiện nhiệt OS"
+        binding.tvThermalSub.text = when {
+            thermal.cpuThrottlePercent != null && thermal.cpuThrottlePercent > 0 && thermal.bigCoreMaxMhz != null ->
+                "Bóp xung -${thermal.cpuThrottlePercent}% (A75 còn ${thermal.bigCoreMaxMhz} MHz)"
+            thermal.headroomForecast != null ->
+                String.format(Locale.US, "Headroom 10s: %.0f%%", thermal.headroomForecast * 100f)
+            else -> "Theo dõi sự kiện nhiệt OS"
+        }
 
         binding.tvStorageValue.text = String.format(Locale.US, "%.1f GB", storage.freeGb)
         binding.tvStorageSub.text = String.format(
