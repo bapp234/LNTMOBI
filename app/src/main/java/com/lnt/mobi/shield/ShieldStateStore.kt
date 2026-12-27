@@ -8,6 +8,8 @@ data class ShieldPersistedState(
     val pausedUntilMs: Long = 0L,
     val blockedCount: Int = 0,
     val savedDndFilter: Int? = null,
+    val savedDndCategories: Int? = null,
+    val savedDndVisualEffects: Int? = null,
     val userForcedBlocked: Set<String> = emptySet(),
     val userWhitelisted: Set<String> = emptySet()
 )
@@ -50,6 +52,8 @@ object ShieldStateStore {
             pausedUntilMs = map["paused_until"]?.toLongOrNull() ?: 0L,
             blockedCount = map["blocked_count"]?.toIntOrNull() ?: 0,
             savedDndFilter = map["saved_dnd"]?.toIntOrNull(),
+            savedDndCategories = map["saved_dnd_cat"]?.toIntOrNull(),
+            savedDndVisualEffects = map["saved_dnd_vis"]?.toIntOrNull(),
             userForcedBlocked = parseSet(map["forced_blocked"]),
             userWhitelisted = parseSet(map["whitelisted"])
         )
@@ -61,6 +65,8 @@ object ShieldStateStore {
             appendLine("paused_until=${state.pausedUntilMs}")
             appendLine("blocked_count=${state.blockedCount}")
             appendLine("saved_dnd=${state.savedDndFilter?.toString().orEmpty()}")
+            appendLine("saved_dnd_cat=${state.savedDndCategories?.toString().orEmpty()}")
+            appendLine("saved_dnd_vis=${state.savedDndVisualEffects?.toString().orEmpty()}")
             appendLine("forced_blocked=${state.userForcedBlocked.sorted().joinToString(",")}")
             appendLine("whitelisted=${state.userWhitelisted.sorted().joinToString(",")}")
         }

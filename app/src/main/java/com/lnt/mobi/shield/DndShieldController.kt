@@ -19,12 +19,40 @@ object DndShieldController {
         if (!nm.isNotificationPolicyAccessGranted) return false
 
         val current = nm.currentInterruptionFilter
-        // Preserve original system DND state only if not already snapshotted by an active session
+        val existingPolicy = runCatching { nm.notificationPolicy }.getOrNull()
+
+        // Preserve original system DND filter & policy only if not already snapshotted by an active session
         ShieldStateStore.update(context) { state ->
-            if (state.savedDndFilter == null) state.copy(savedDndFilter = current) else state
+            if (state.savedDndFilter == null) {
+                state.copy(
+                    savedDndFilter = current,
+                    savedDndCategories = existingPolicy?.priorityCategories,
+                    savedDndVisualEffects = existingPolicy?.suppressedVisualEffects
+                )
+            } else {
+                state
+            }
         }
 
         return runCatching {
+            // Explicitly allow Media & Alarms audio so games NEVER get muted or have volume locked by OEM DND (e.g. TECNO HiOS),
+            // while still suppressing visual heads-up popups (SUPPRESSED_EFFECT_PEEK).
+            val baseCategories = existingPolicy?.priorityCategories ?: 0
+            val gameSafeCategories = baseCategories or
+                NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA or
+                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS
+            val baseVisualEffects = existingPolicy?.suppressedVisualEffects ?: 0
+            val gameSafeVisualEffects = baseVisualEffects or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK
+
+            val gameSafePolicy = NotificationManager.Policy(
+                gameSafeCategories,
+                existingPolicy?.priorityCallSenders ?: NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+                existingPolicy?.priorityMessageSenders ?: NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+                gameSafeVisualEffects
+            )
+            nm.setNotificationPolicy(gameSafePolicy)
+
             if (current != NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             }
@@ -39,10 +67,26 @@ object DndShieldController {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.isNotificationPolicyAccessGranted) {
             runCatching {
+                val existingPolicy = nm.notificationPolicy
+                if (state.savedDndCategories != null && state.savedDndVisualEffects != null) {
+                    val restoredPolicy = NotificationManager.Policy(
+                        state.savedDndCategories,
+                        existingPolicy?.priorityCallSenders ?: NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+                        existingPolicy?.priorityMessageSenders ?: NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+                        state.savedDndVisualEffects
+                    )
+                    nm.setNotificationPolicy(restoredPolicy)
+                }
                 nm.setInterruptionFilter(savedFilter)
             }
         }
 
-        ShieldStateStore.update(context) { it.copy(savedDndFilter = null) }
+        ShieldStateStore.update(context) {
+            it.copy(
+                savedDndFilter = null,
+                savedDndCategories = null,
+                savedDndVisualEffects = null
+            )
+        }
     }
 }
